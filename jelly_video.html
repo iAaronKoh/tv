@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>果冻影视 - 聚合影视平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        jelly: {
+                            50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d',
+                            400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309',
+                            800: '#92400e', 900: '#78350f',
+                        },
+                        dark: {
+                            50: '#fafafa', 100: '#f5f5f5', 200: '#e5e5e5', 300: '#d4d4d4',
+                            400: '#a3a3a3', 500: '#737373', 600: '#525252', 700: '#404040',
+                            800: '#262626', 900: '#171717', 950: '#0a0a0a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { scrollbar-width: thin; scrollbar-color: #f59e0b #171717; }
+        *::-webkit-scrollbar { width: 6px; height: 6px; }
+        *::-webkit-scrollbar-track { background: #171717; }
+        *::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 3px; }
+        body { background-color: #0a0a0a; color: #e5e5e5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .glass { background: rgba(23, 23, 23, 0.9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -10px rgba(245, 158, 11, 0.15); }
+        .shine { position: relative; overflow: hidden; }
+        .shine::after { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0) 100%); transform: rotate(30deg); transition: all 0.8s; opacity: 0; }
+        .shine:hover::after { opacity: 1; left: 100%; }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .skeleton { background: linear-gradient(90deg, #262626 25%, #404040 50%, #262626 75%); background-size: 200% 100%; animation: skeleton 1.5s infinite; }
+        @keyframes skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-up { animation: slideUp 0.35s ease-out; }
+        @keyframes slideUp { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .source-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.25); }
+        .tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #262626; color: #a3a3a3; border: 1px solid #404040; }
+        .nav-item.active { color: #fbbf24; }
+        .episode-btn { padding: 6px 12px; border-radius: 6px; background: #262626; border: 1px solid #404040; color: #d4d4d4; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+        .episode-btn:hover { background: #f59e0b; color: #0a0a0a; border-color: #f59e0b; }
+        .episode-btn.active { background: #f59e0b; color: #0a0a0a; border-color: #f59e0b; font-weight: 600; }
+        .proxy-select { background: #1f1f1f; border: 1px solid #404040; color: #e5e5e5; padding: 4px 8px; border-radius: 4px; font-size: 12px; outline: none; }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(120px); background: rgba(245, 158, 11, 0.95); color: #0a0a0a; padding: 10px 24px; border-radius: 8px; font-weight: 600; z-index: 99999; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); box-shadow: 0 10px 30px rgba(245, 158, 11, 0.3); }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Header -->
+    <header class="fixed top-0 left-0 right-0 z-50 glass border-b border-dark-800">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="app.goHome()">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-jelly-400 to-jelly-600 flex items-center justify-center shadow-lg shadow-jelly-500/20">
+                    <i class="fas fa-play text-dark-950 text-sm ml-0.5"></i>
+                </div>
+                <span class="text-xl font-bold bg-gradient-to-r from-jelly-300 to-jelly-500 bg-clip-text text-transparent">果冻影视</span>
+            </div>
+
+            <div class="flex-1 max-w-xl hidden md:block">
+                <div class="relative">
+                    <input type="text" id="searchInput" placeholder="搜索电影、电视剧、综艺..." 
+                        class="w-full bg-dark-800 border border-dark-700 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-jelly-500 focus:ring-1 focus:ring-jelly-500/50 transition-all placeholder-dark-600"
+                        onkeydown="if(event.key==='Enter')app.search(this.value)">
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-dark-500 text-sm"></i>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <select id="proxySelect" class="proxy-select hidden sm:block" onchange="app.setProxy(this.value)">
+                    <option value="">直连 (需CORS)</option>
+                    <option value="https://corsproxy.io/?">corsproxy.io</option>
+                    <option value="https://api.allorigins.win/raw?url=">allorigins</option>
+                    <option value="https://api.codetabs.com/v1/proxy?quest=">codetabs</option>
+                </select>
+                <button class="md:hidden w-9 h-9 rounded-lg bg-dark-800 flex items-center justify-center" onclick="app.toggleMobileSearch()">
+                    <i class="fas fa-search text-dark-400"></i>
+                </button>
+                <button class="w-9 h-9 rounded-lg bg-dark-800 flex items-center justify-center relative" onclick="app.toggleSourcePanel()" title="线路源">
+                    <i class="fas fa-server text-jelly-400"></i>
+                    <span id="activeSourceCount" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-jelly-500 text-dark-950 text-[10px] font-bold flex items-center justify-center">6</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="mobileSearch" class="hidden px-4 pb-3 md:hidden">
+            <div class="relative">
+                <input type="text" placeholder="搜索..." 
+                    class="w-full bg-dark-800 border border-dark-700 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-jelly-500 placeholder-dark-600"
+                    onkeydown="if(event.key==='Enter'){app.search(this.value);app.toggleMobileSearch()}">
+                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-dark-500 text-sm"></i>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-16">
+        <!-- Hero -->
+        <section id="heroSection" class="relative h-[45vh] min-h-[300px] overflow-hidden">
+            <div class="absolute inset-0 bg-gradient-to-t from-dark-950 via-dark-950/80 to-transparent z-10"></div>
+            <div class="absolute inset-0 bg-dark-900">
+                <div class="absolute inset-0 opacity-[0.04]" style="background-image: radial-gradient(circle at 2px 2px, #f59e0b 1px, transparent 0); background-size: 32px 32px;"></div>
+            </div>
+            <div class="relative z-20 max-w-7xl mx-auto px-4 h-full flex flex-col justify-end pb-8">
+                <div class="inline-flex items-center gap-2 mb-3">
+                    <span class="px-2 py-0.5 rounded bg-jelly-500/15 text-jelly-400 text-xs font-semibold border border-jelly-500/25">热门推荐</span>
+                    <span class="text-dark-500 text-xs">实时聚合多源数据</span>
+                </div>
+                <h1 class="text-3xl md:text-5xl font-bold text-white mb-2 leading-tight">发现好内容<br><span class="text-jelly-400">无限精彩</span></h1>
+                <p class="text-dark-400 text-sm md:text-base max-w-lg mb-6">聚合海外看、暴风、量子、非凡等优质影视源，一站式搜索全网影视资源。</p>
+                <div class="flex gap-3">
+                    <button onclick="app.scrollToContent()" class="px-6 py-2.5 bg-jelly-500 hover:bg-jelly-400 text-dark-950 rounded-full font-semibold text-sm transition-colors flex items-center gap-2">
+                        <i class="fas fa-compass"></i> 开始探索
+                    </button>
+                    <button onclick="app.showSources()" class="px-6 py-2.5 bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-full font-semibold text-sm transition-colors flex items-center gap-2">
+                        <i class="fas fa-database"></i> 源管理
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Category Nav -->
+        <section id="categoryNav" class="sticky top-16 z-40 bg-dark-950/95 backdrop-blur border-b border-dark-800">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="flex items-center gap-1 overflow-x-auto py-3 no-scrollbar" id="categoryList">
+                    <button onclick="app.setCategory('all')" class="nav-item active px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors" data-cat="all">全部</button>
+                    <button onclick="app.setCategory('movie')" class="nav-item px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors text-dark-400 hover:text-white" data-cat="movie">电影</button>
+                    <button onclick="app.setCategory('tv')" class="nav-item px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors text-dark-400 hover:text-white" data-cat="tv">电视剧</button>
+                    <button onclick="app.setCategory('variety')" class="nav-item px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors text-dark-400 hover:text-white" data-cat="variety">综艺</button>
+                    <button onclick="app.setCategory('anime')" class="nav-item px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors text-dark-400 hover:text-white" data-cat="anime">动漫</button>
+                    <button onclick="app.setCategory('doc')" class="nav-item px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors text-dark-400 hover:text-white" data-cat="doc">纪录片</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Content -->
+        <section class="max-w-7xl mx-auto px-4 py-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="sectionTitle" class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fas fa-fire text-jelly-500"></i> 最新更新
+                </h2>
+                <div class="flex items-center gap-2">
+                    <span id="resultCount" class="text-xs text-dark-500"></span>
+                    <button onclick="app.refresh()" class="w-8 h-8 rounded-lg bg-dark-800 hover:bg-dark-700 flex items-center justify-center transition-colors" title="刷新">
+                        <i class="fas fa-sync-alt text-dark-400 text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="contentGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+                <div class="skeleton rounded-xl aspect-[2/3]"></div>
+            </div>
+
+            <div id="loadMore" class="hidden mt-8 text-center">
+                <button onclick="app.loadMore()" class="px-8 py-2.5 bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-full text-sm font-medium transition-colors">
+                    加载更多
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 z-[100] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="app.closeDetail()"></div>
+        <div class="absolute inset-x-0 bottom-0 md:inset-0 md:flex md:items-center md:justify-center p-0 md:p-4">
+            <div class="bg-dark-900 md:rounded-2xl w-full md:max-w-4xl md:max-h-[90vh] overflow-y-auto slide-up border-t md:border border-dark-800 shadow-2xl">
+                <div id="detailContent" class="p-4 md:p-6"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Player Modal -->
+    <div id="playerModal" class="fixed inset-0 z-[110] hidden bg-black">
+        <div class="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent">
+            <button onclick="app.closePlayer()" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center backdrop-blur transition-colors">
+                <i class="fas fa-arrow-left text-white"></i>
+            </button>
+            <h3 id="playerTitle" class="text-white font-medium truncate max-w-[60vw] text-sm"></h3>
+            <button onclick="app.toggleFullscreen()" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center backdrop-blur transition-colors">
+                <i class="fas fa-expand text-white"></i>
+            </button>
+        </div>
+        <div class="absolute inset-0 flex items-center justify-center">
+            <video id="videoPlayer" class="w-full h-full max-h-screen" controls playsinline preload="auto"></video>
+        </div>
+        <div id="playerLoading" class="absolute inset-0 flex items-center justify-center bg-black/60 hidden pointer-events-none">
+            <div class="w-12 h-12 border-3 border-jelly-500 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+    </div>
+
+    <!-- Source Panel -->
+    <div id="sourcePanel" class="fixed inset-0 z-[90] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="app.toggleSourcePanel()"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-dark-900 border-l border-dark-800 p-6 overflow-y-auto">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-lg font-bold text-white">线路源管理</h2>
+                <button onclick="app.toggleSourcePanel()" class="w-8 h-8 rounded-lg bg-dark-800 flex items-center justify-center hover:bg-dark-700 transition-colors">
+                    <i class="fas fa-times text-dark-400"></i>
+                </button>
+            </div>
+            <div class="space-y-3" id="sourceList"></div>
+            <div class="mt-6 p-4 rounded-xl bg-dark-800/50 border border-dark-700">
+                <p class="text-xs text-dark-500 leading-relaxed">
+                    <i class="fas fa-info-circle mr-1 text-jelly-500"></i>
+                    如果数据加载失败，请尝试切换上方的 CORS 代理。部分源可能需要代理才能访问。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast">提示信息</div>
+
+    <script>
+        const SOURCES = [
+            { key: "haiwaikan", name: "海外看", api: "https://haiwaikan.com/api.php/provide/vod", type: "cms", enabled: true },
+            { key: "bfzy", name: "暴风", api: "https://bfzyapi.com/api.php/provide/vod", type: "cms", enabled: true },
+            { key: "suoni", name: "索尼", api: "https://suoniapi.com/api.php/provide/vod", type: "cms", enabled: true },
+            { key: "kuaifan", name: "快帆", api: "https://api.kuaifan.tv/api.php/provide/vod", type: "cms", enabled: true },
+            { key: "liangzi", name: "量子", api: "https://cj.lziapi.com/api.php/provide/vod", type: "cms", enabled: true },
+            { key: "feifan", name: "非凡", api: "http://cj.ffzyapi.com/api.php/provide/vod", type: "cms", enabled: true }
+        ];
+
+        const CATEGORY_MAP = {
+            all: [],
+            movie: [1,6,7,8,9,10,11,12,20,21,22,23,24,25,26,27,28,29,49,50],
+            tv: [2,13,14,15,16,17,18,19,21,22,23,24,30,31,32,33,34,35,36,37,38],
+            variety: [3,25,26,27,28,45,46,47,48,49],
+            anime: [4,29,30,31,32,33,34,39,40,41,42,43,44],
+            doc: [20,28,35,51]
+        };
+
+        const TYPE_NAMES = {
+            1: "电影片", 2: "连续剧", 3: "综艺片", 4: "动漫片", 6: "动作片", 7: "喜剧片", 8: "爱情片", 9: "科幻片", 10: "恐怖片", 11: "剧情片", 12: "战争片",
+            13: "国产剧", 14: "香港剧", 15: "韩国剧", 16: "欧美剧", 17: "台湾剧", 18: "日本剧", 19: "海外剧", 20: "纪录片", 21: "台湾剧", 22: "日本剧", 23: "海外剧", 24: "泰国剧",
+            25: "大陆综艺", 26: "港台综艺", 27: "日韩综艺", 28: "欧美综艺", 29: "国产动漫", 30: "日韩动漫", 31: "欧美动漫", 32: "港台动漫", 33: "海外动漫", 34: "伦理片",
+            35: "电影解说", 36: "体育", 37: "足球", 38: "篮球", 39: "网球", 40: "斯诺克", 41: "演员", 42: "新闻资讯", 43: "电影资讯", 44: "娱乐新闻", 45: "预告片",
+            46: "短剧", 49: "动画片", 50: "电影片", 51: "电影解说", 52: "AI漫剧", 53: "体育赛事", 54: "足球", 55: "篮球", 56: "网球", 57: "斯诺克", 58: "短剧大全"
+        };
+
+        class App {
+            constructor() {
+                this.proxy = localStorage.getItem('jelly_proxy') || '';
+                this.sources = JSON.parse(localStorage.getItem('jelly_sources')) || JSON.parse(JSON.stringify(SOURCES));
+                this.currentCategory = 'all';
+                this.currentPage = 1;
+                this.items = [];
+                this.isLoading = false;
+                this.hls = null;
+                this.currentSearch = '';
+                this.detailData = null;
+
+                const ps = document.getElementById('proxySelect');
+                if (ps) ps.value = this.proxy;
+                this.init();
+            }
+
+            init() {
+                this.renderSourceList();
+                this.loadHome();
+            }
+
+            getProxyUrl(url) {
+                if (!this.proxy) return url;
+                return this.proxy + encodeURIComponent(url);
+            }
+
+            setProxy(val) {
+                this.proxy = val;
+                localStorage.setItem('jelly_proxy', val);
+                this.showToast(val ? '已切换代理: ' + val.replace('https://', '').split('/')[0] : '已切换到直连模式');
+                this.refresh();
+            }
+
+            async fetchAPI(source, params = {}) {
+                const query = new URLSearchParams({ ac: 'videolist', ...params }).toString();
+                const url = source.api + '?' + query;
+                try {
+                    const res = await fetch(this.getProxyUrl(url), { 
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json, text/plain, */*' }
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const text = await res.text();
+                    // Handle JSONP or plain text wrapping
+                    const jsonMatch = text.match(/\{[\s\S]*\}/);
+                    if (jsonMatch) return JSON.parse(jsonMatch[0]);
+                    return JSON.parse(text);
+                } catch (e) {
+                    console.error('Fetch error:', source.name, e.message);
+                    return null;
+                }
+            }
+
+            async fetchDetail(source, id) {
+                return this.fetchAPI(source, { ac: 'detail', ids: id });
+            }
+
+            async loadHome() {
+                this.isLoading = true;
+                this.currentPage = 1;
+                this.items = [];
+                this.renderSkeletons();
+
+                const enabledSources = this.sources.filter(s => s.enabled);
+                const promises = enabledSources.map(async (s) => {
+                    const data = await this.fetchAPI(s, { pg: 1, pagesize: 12 });
+                    if (data && data.list) {
+                        return data.list.map(item => ({ ...item, _source: s.key, _sourceName: s.name }));
+                    }
+                    return [];
+                });
+
+                const results = await Promise.all(promises);
+                this.items = results.flat().sort((a, b) => {
+                    return (b.vod_time || '').localeCompare(a.vod_time || '');
+                });
+
+                this.isLoading = false;
+                this.renderGrid();
+            }
+
+            async setCategory(cat) {
+                this.currentCategory = cat;
+                this.currentPage = 1;
+                this.items = [];
+                this.currentSearch = '';
+
+                document.querySelectorAll('.nav-item').forEach(el => {
+                    el.classList.remove('active', 'text-jelly-400');
+                    el.classList.add('text-dark-400');
+                });
+                const active = document.querySelector('[data-cat="' + cat + '"]');
+                if (active) {
+                    active.classList.add('active', 'text-jelly-400');
+                    active.classList.remove('text-dark-400');
+                }
+
+                const titles = { all: '最新更新', movie: '热门电影', tv: '热播剧集', variety: '热门综艺', anime: '动漫世界', doc: '纪录片' };
+                document.getElementById('sectionTitle').innerHTML = '<i class="fas fa-fire text-jelly-500"></i> ' + (titles[cat] || '最新更新');
+
+                this.renderSkeletons();
+
+                const typeIds = CATEGORY_MAP[cat] || [];
+                const enabledSources = this.sources.filter(s => s.enabled);
+
+                const promises = enabledSources.map(async (s) => {
+                    let data;
+                    if (cat === 'all' || typeIds.length === 0) {
+                        data = await this.fetchAPI(s, { pg: 1, pagesize: 12 });
+                    } else {
+                        const types = typeIds.slice(0, 2);
+                        const subPromises = types.map(t => this.fetchAPI(s, { pg: 1, pagesize: 8, t: t }));
+                        const subResults = await Promise.all(subPromises);
+                        data = { list: subResults.flatMap(r => r && r.list ? r.list : []) };
+                    }
+                    if (data && data.list) {
+                        return data.list.map(item => ({ ...item, _source: s.key, _sourceName: s.name }));
+                    }
+                    return [];
+                });
+
+                const results = await Promise.all(promises);
+                this.items = results.flat().sort((a, b) => (b.vod_time || '').localeCompare(a.vod_time || ''));
+                this.renderGrid();
+            }
+
+            async search(keyword) {
+                if (!keyword.trim()) return;
+                this.currentSearch = keyword;
+                this.currentPage = 1;
+                this.items = [];
+                document.getElementById('sectionTitle').innerHTML = '<i class="fas fa-search text-jelly-500"></i> "' + keyword + '" 的搜索结果';
+                this.renderSkeletons();
+
+                const enabledSources = this.sources.filter(s => s.enabled);
+                const promises = enabledSources.map(async (s) => {
+                    const data = await this.fetchAPI(s, { wd: keyword, pagesize: 20 });
+                    if (data && data.list) {
+                        return data.list.map(item => ({ ...item, _source: s.key, _sourceName: s.name }));
+                    }
+                    return [];
+                });
+
+                const results = await Promise.all(promises);
+                this.items = results.flat();
+                this.renderGrid();
+
+                if (this.items.length === 0) {
+                    document.getElementById('contentGrid').innerHTML = 
+                        '<div class="col-span-full py-20 text-center">' +
+                        '<div class="w-20 h-20 mx-auto mb-4 rounded-full bg-dark-800 flex items-center justify-center"><i class="fas fa-search text-3xl text-dark-600"></i></div>' +
+                        '<p class="text-dark-500 text-lg">未找到相关内容</p>' +
+                        '<p class="text-dark-600 text-sm mt-2">尝试切换 CORS 代理或更换关键词</p></div>';
+                }
+            }
+
+            renderSkeletons() {
+                const grid = document.getElementById('contentGrid');
+                grid.innerHTML = Array(12).fill('<div class="skeleton rounded-xl aspect-[2/3] bg-dark-800"></div>').join('');
+                document.getElementById('loadMore').classList.add('hidden');
+            }
+
+            renderGrid() {
+                const grid = document.getElementById('contentGrid');
+                const filtered = this.filterByCategory(this.items);
+                document.getElementById('resultCount').textContent = '共 ' + filtered.length + ' 条';
+
+                if (filtered.length === 0 && !this.isLoading) {
+                    grid.innerHTML = '<div class="col-span-full py-20 text-center"><div class="w-20 h-20 mx-auto mb-4 rounded-full bg-dark-800 flex items-center justify-center"><i class="fas fa-inbox text-3xl text-dark-600"></i></div><p class="text-dark-500 text-lg">暂无内容</p></div>';
+                    return;
+                }
+
+                grid.innerHTML = filtered.slice(0, 24).map(item => this.createCard(item)).join('');
+                document.getElementById('loadMore').classList.toggle('hidden', filtered.length <= 24);
+            }
+
+            filterByCategory(items) {
+                if (this.currentCategory === 'all' || this.currentSearch) return items;
+                const typeIds = CATEGORY_MAP[this.currentCategory] || [];
+                if (typeIds.length === 0) return items;
+                return items.filter(item => typeIds.includes(parseInt(item.type_id)));
+            }
+
+            createCard(item) {
+                const pic = item.vod_pic || '';
+                const name = item.vod_name || '未知标题';
+                const remark = item.vod_remarks || item.vod_serial || '更新';
+                const typeName = item.type_name || TYPE_NAMES[item.type_id] || '影视';
+                const sourceName = item._sourceName || '';
+                const id = item.vod_id;
+                const skey = item._source;
+
+                return '<div class="card-hover shine cursor-pointer group" onclick="app.openDetail(' + id + ', \'' + skey + '\')">' +
+                    '<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-dark-800 mb-2">' +
+                    '<img src="' + pic + '" alt="' + name + '" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.src=\'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22300%22%3E%3Crect fill=%22%23262626%22 width=%22200%22 height=%22300%22/%3E%3Ctext fill=%22%23666%22 x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 font-size=%2214%22%3E%E6%9A%82%E6%97%A0%E5%B0%81%E9%9D%A2%3C/text%3E%3C/svg%3E\'">' +
+                    '<div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>' +
+                    '<div class="absolute top-2 right-2 source-badge">' + sourceName + '</div>' +
+                    '<div class="absolute bottom-2 left-2 right-2"><div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"><span class="tag">' + typeName + '</span></div></div>' +
+                    '<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">' +
+                    '<div class="w-12 h-12 rounded-full bg-jelly-500/90 flex items-center justify-center shadow-lg shadow-jelly-500/30">' +
+                    '<i class="fas fa-play text-dark-950 text-lg ml-1"></i></div></div></div>' +
+                    '<h3 class="text-sm font-medium text-white line-clamp-2 leading-tight mb-1 group-hover:text-jelly-400 transition-colors">' + name + '</h3>' +
+                    '<p class="text-xs text-jelly-500/80">' + remark + '</p></div>';
+            }
+
+            async openDetail(id, sourceKey) {
+                const source = this.sources.find(s => s.key === sourceKey);
+                if (!source) return;
+
+                const modal = document.getElementById('detailModal');
+                const content = document.getElementById('detailContent');
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+
+                content.innerHTML = '<div class="flex flex-col md:flex-row gap-6"><div class="w-full md:w-1/3 flex-shrink-0"><div class="aspect-[2/3] rounded-xl bg-dark-800 skeleton"></div></div>' +
+                    '<div class="flex-1 space-y-4"><div class="h-8 bg-dark-800 rounded w-3/4 skeleton"></div><div class="h-4 bg-dark-800 rounded w-1/2 skeleton"></div>' +
+                    '<div class="h-4 bg-dark-800 rounded w-full skeleton"></div><div class="h-4 bg-dark-800 rounded w-2/3 skeleton"></div></div></div>';
+
+                const data = await this.fetchDetail(source, id);
+                if (!data || !data.list || data.list.length === 0) {
+                    content.innerHTML = '<p class="text-dark-500 text-center py-10">加载失败，请检查代理设置</p>';
+                    return;
+                }
+
+                const item = data.list[0];
+                this.detailData = item;
+                this.detailData._source = sourceKey;
+                this.detailData._sourceName = source.name;
+
+                const episodes = this.parseEpisodes(item);
+
+                content.innerHTML = '<div class="flex flex-col md:flex-row gap-6">' +
+                    '<div class="w-full md:w-1/3 flex-shrink-0"><div class="aspect-[2/3] rounded-xl overflow-hidden bg-dark-800 relative">' +
+                    '<img src="' + (item.vod_pic || '') + '" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML=\'<div class=\\'flex items-center justify-center h-full text-dark-600\\'>暂无封面</div>\'"></div></div>' +
+                    '<div class="flex-1 min-w-0">' +
+                    '<div class="flex items-start justify-between gap-3 mb-3">' +
+                    '<h2 class="text-2xl font-bold text-white leading-tight">' + (item.vod_name || '未知') + '</h2>' +
+                    '<button onclick="app.closeDetail()" class="w-8 h-8 rounded-lg bg-dark-800 flex items-center justify-center flex-shrink-0 hover:bg-dark-700 transition-colors"><i class="fas fa-times text-dark-400"></i></button></div>' +
+                    '<div class="flex flex-wrap gap-2 mb-4">' +
+                    '<span class="source-badge">' + source.name + '</span>' +
+                    '<span class="tag">' + (item.type_name || TYPE_NAMES[item.type_id] || '影视') + '</span>' +
+                    '<span class="tag">' + (item.vod_year || '') + '</span>' +
+                    '<span class="tag">' + (item.vod_area || '') + '</span>' +
+                    '<span class="tag text-jelly-400 border-jelly-500/30">' + (item.vod_remarks || '更新') + '</span></div>' +
+                    '<p class="text-sm text-dark-400 leading-relaxed mb-4">' + (item.vod_content || item.vod_blurb || '暂无简介') + '</p>' +
+                    '<div class="grid grid-cols-2 gap-3 text-xs text-dark-500 mb-6">' +
+                    '<div><span class="text-dark-600">导演:</span> ' + (item.vod_director || '未知') + '</div>' +
+                    '<div><span class="text-dark-600">演员:</span> ' + (item.vod_actor || '未知') + '</div>' +
+                    '<div><span class="text-dark-600">语言:</span> ' + (item.vod_lang || '未知') + '</div>' +
+                    '<div><span class="text-dark-600">更新时间:</span> ' + (item.vod_time || '') + '</div></div>' +
+                    '<div class="mb-3"><h3 class="text-sm font-semibold text-white mb-2 flex items-center gap-2"><i class="fas fa-list-ul text-jelly-500"></i> 选集播放</h3>' +
+                    '<div class="flex flex-wrap gap-2 max-h-[200px] overflow-y-auto p-1">' +
+                    episodes.map((ep, i) => '<button onclick="app.playEpisode(' + i + ')" class="episode-btn" data-idx="' + i + '">' + ep.name + '</button>').join('') + '</div></div>' +
+                    (episodes.length > 0 ? '<button onclick="app.playEpisode(0)" class="w-full py-3 bg-jelly-500 hover:bg-jelly-400 text-dark-950 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2"><i class="fas fa-play"></i> 立即播放</button>' : '') +
+                    '</div></div>';
+            }
+
+            parseEpisodes(item) {
+                const episodes = [];
+                const playUrl = item.vod_play_url || '';
+                const playFrom = item.vod_play_from || '';
+
+                if (!playUrl) return episodes;
+
+                const sources = playUrl.split('$$$');
+                const froms = playFrom.split('$$$');
+
+                sources.forEach((src, idx) => {
+                    const fromName = froms[idx] || '源' + (idx+1);
+                    const eps = src.split('#');
+                    eps.forEach(ep => {
+                        const match = ep.match(/(.+)\$(.+)/);
+                        if (match) {
+                            episodes.push({ name: match[1], url: match[2], from: fromName });
+                        }
+                    });
+                });
+
+                return episodes;
+            }
+
+            playEpisode(idx) {
+                if (!this.detailData) return;
+                const episodes = this.parseEpisodes(this.detailData);
+                const ep = episodes[idx];
+                if (!ep) return;
+
+                document.querySelectorAll('.episode-btn').forEach((btn, i) => {
+                    btn.classList.toggle('active', i === idx);
+                });
+
+                this.openPlayer(ep.url, this.detailData.vod_name + ' - ' + ep.name);
+            }
+
+            openPlayer(url, title) {
+                const modal = document.getElementById('playerModal');
+                const video = document.getElementById('videoPlayer');
+                document.getElementById('playerTitle').textContent = title;
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+
+                if (this.hls) { this.hls.destroy(); this.hls = null; }
+                video.pause();
+                video.src = '';
+
+                const loading = document.getElementById('playerLoading');
+                loading.classList.remove('hidden');
+
+                const playUrl = this.getProxyUrl(url);
+
+                const onReady = () => { loading.classList.add('hidden'); video.play().catch(() => {}); };
+                const onError = () => { loading.classList.add('hidden'); this.showToast('播放失败，尝试备用方式'); };
+
+                if (url.includes('.m3u8') || url.includes('m3u8')) {
+                    if (Hls.isSupported()) {
+                        this.hls = new Hls({ enableWorker: false, debug: false });
+                        this.hls.loadSource(playUrl);
+                        this.hls.attachMedia(video);
+                        this.hls.on(Hls.Events.MANIFEST_PARSED, onReady);
+                        this.hls.on(Hls.Events.ERROR, onError);
+                    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        video.src = playUrl;
+                        video.addEventListener('loadedmetadata', onReady, { once: true });
+                    } else {
+                        onError();
+                    }
+                } else {
+                    video.src = playUrl;
+                    video.addEventListener('loadeddata', onReady, { once: true });
+                    video.addEventListener('error', onError, { once: true });
+                    video.play().catch(() => {});
+                }
+            }
+
+            closePlayer() {
+                const modal = document.getElementById('playerModal');
+                const video = document.getElementById('videoPlayer');
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+                video.pause();
+                if (this.hls) { this.hls.destroy(); this.hls = null; }
+                video.src = '';
+                if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+            }
+
+            toggleFullscreen() {
+                const video = document.getElementById('videoPlayer');
+                if (!document.fullscreenElement) {
+                    video.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+
+            closeDetail() {
+                document.getElementById('detailModal').classList.add('hidden');
+                document.body.style.overflow = '';
+                this.detailData = null;
+            }
+
+            toggleSourcePanel() {
+                document.getElementById('sourcePanel').classList.toggle('hidden');
+            }
+
+            renderSourceList() {
+                const list = document.getElementById('sourceList');
+                list.innerHTML = this.sources.map(s => {
+                    return '<div class="flex items-center justify-between p-3 rounded-xl bg-dark-800 border border-dark-700">' +
+                        '<div class="flex items-center gap-3">' +
+                        '<div class="w-2 h-2 rounded-full ' + (s.enabled ? 'bg-jelly-500' : 'bg-dark-600') + '"></div>' +
+                        '<div><div class="text-sm font-medium text-white">' + s.name + '</div>' +
+                        '<div class="text-xs text-dark-500 truncate max-w-[200px]">' + s.api + '</div></div></div>' +
+                        '<label class="relative inline-flex items-center cursor-pointer">' +
+                        '<input type="checkbox" class="sr-only peer" ' + (s.enabled ? 'checked' : '') + ' onchange="app.toggleSource(\'' + s.key + '\', this.checked)">' +
+                        '<div class="w-9 h-5 bg-dark-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content:[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-jelly-500"></div></label></div>';
+                }).join('');
+                document.getElementById('activeSourceCount').textContent = this.sources.filter(s => s.enabled).length;
+            }
+
+            toggleSource(key, enabled) {
+                const s = this.sources.find(x => x.key === key);
+                if (s) {
+                    s.enabled = enabled;
+                    localStorage.setItem('jelly_sources', JSON.stringify(this.sources));
+                    this.renderSourceList();
+                    this.showToast(s.name + ' 已' + (enabled ? '启用' : '禁用'));
+                }
+            }
+
+            showSources() { this.toggleSourcePanel(); }
+
+            goHome() {
+                this.currentSearch = '';
+                const si = document.getElementById('searchInput');
+                if (si) si.value = '';
+                this.setCategory('all');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            scrollToContent() {
+                document.getElementById('categoryNav').scrollIntoView({ behavior: 'smooth' });
+            }
+
+            toggleMobileSearch() {
+                document.getElementById('mobileSearch').classList.toggle('hidden');
+            }
+
+            refresh() {
+                if (this.currentSearch) this.search(this.currentSearch);
+                else this.setCategory(this.currentCategory);
+            }
+
+            loadMore() { this.showToast('已加载全部内容'); }
+
+            showToast(msg) {
+                const toast = document.getElementById('toast');
+                toast.textContent = msg;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 2500);
+            }
+        }
+
+        const app = new App();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!document.getElementById('playerModal').classList.contains('hidden')) app.closePlayer();
+                else if (!document.getElementById('detailModal').classList.contains('hidden')) app.closeDetail();
+            }
+        });
+    </script>
+</body>
+</html>
